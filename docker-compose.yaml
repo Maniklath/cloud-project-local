@@ -1,0 +1,52 @@
+services:
+  # 1. Web Application Container (Flask App)
+  web:
+    build: .  # Build the image using the Dockerfile in the current directory
+    # Note: No ports exposed directly here; NGINX handles external traffic
+    environment:
+      - APP_ENV=local_dev
+    depends_on:
+      - db
+      
+  # 2. Backend Container (PostgreSQL Database)
+  db:
+    image: postgres:13 # Use an official PostgreSQL image
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password_secure
+      POSTGRES_DB: mydatabase
+    volumes:
+      - db_data:/var/lib/postgresql/data # Persist database data
+
+  # 3. Load Balancer Container (NGINX Reverse Proxy)
+  nginx:
+    image: nginx:latest
+    container_name: nginx_lb
+    ports:
+      - "80:80" # Host Port 80 -> NGINX Container Port 80 (Public entry point)
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro # Mount the local configuration
+    depends_on:
+      - web # Ensure the web application is running before the load balancer starts
+
+# 4. Monitoring (cAdvisor)
+  cadvisor:
+    image: google/cadvisor:latest
+    container_name: cadvisor_monitor
+    ports:
+      - "8080:8080" # Expose the cAdvisor dashboard
+    volumes:
+      # Required volume mounts to access host system information for monitoring
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /cgroup:/cgroup:ro
+    privileged: true # Required for cAdvisor to access necessary system data
+
+volumes:
+ db_data:
